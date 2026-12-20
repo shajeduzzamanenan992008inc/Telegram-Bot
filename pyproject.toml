@@ -21,7 +21,7 @@ dependencies = [
   "python-pptx==1.0.2",
   "fastapi==0.143.0",
   "uvicorn==0.54.0",
-  "cryptography==50.0.2",
+  "cryptography==51.0.1",
   "tzdata>=2025.2",
   "reportlab[shaping]==5.0.1",
 ]
