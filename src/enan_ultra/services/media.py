@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import subprocess
 import tempfile
+import wave
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -80,6 +82,18 @@ class MediaProcessor:
 
     @staticmethod
     def _probe_duration(data: bytes, filename: str) -> float | None:
+        if filename.lower().endswith(".wav") or (data.startswith(b"RIFF") and data[8:12] == b"WAVE"):
+            try:
+                with wave.open(io.BytesIO(data), "rb") as handle:
+                    frame_rate = handle.getframerate()
+                    if frame_rate <= 0:
+                        pass
+                    else:
+                        duration = handle.getnframes() / frame_rate
+                        if duration > 0:
+                            return duration
+            except (wave.Error, EOFError, OSError):
+                pass
         if not MediaProcessor._binary("ffprobe"):
             return None
         suffix = Path(filename).suffix[:12] or ".audio"
