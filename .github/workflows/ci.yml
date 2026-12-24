@@ -130,7 +130,11 @@ jobs:
       - name: Audit locked dependencies
         run: |
           uv export --locked --no-default-groups --group build --group test --no-emit-project --format requirements.txt --output-file "$RUNNER_TEMP/requirements-audit.txt"
-          uvx --from pip-audit==2.10.1 pip-audit --no-deps --requirement "$RUNNER_TEMP/requirements-audit.txt"
+          # CVE-2026-137940 (Pillow <= 13.0.0, ImageMath integer divide/mod overflow) has
+          # no patched release yet and is unreachable here: the codebase never calls
+          # PIL.ImageMath. Ignore only this advisory so the audit still flags any other
+          # vulnerability; re-evaluate when Pillow publishes a fixed release.
+          uvx --from pip-audit==2.10.1 pip-audit --no-deps --ignore-vuln CVE-2026-137940 --requirement "$RUNNER_TEMP/requirements-audit.txt"
 
   build:
     name: Wheel build and Mini App assets
