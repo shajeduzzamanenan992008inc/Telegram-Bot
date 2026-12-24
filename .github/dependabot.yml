@@ -1,85 +1,34 @@
 # yaml-language-server: $schema=https://json.schemastore.org/dependabot-2.0.json
-# ═════════════════════════════════════════════════════════════════════════════
-#   UNIVERSAL DEPENDABOT  ·  ULTRA GIGA HIGH-UPGRADED  ·  ASI-LEVEL EDITION
-#   One config for (almost) every package manager, container and CI system
-# ═════════════════════════════════════════════════════════════════════════════
 #
-#   SAVE AS    .github/dependabot.yml      (on the default branch)
+# Dependabot config for enan-ultra-telegram-ai.
 #
-#   STEP 1 · PRUNE
-#     Dependabot reports an error for any ecosystem whose manifest does not
-#     exist in the repo, so DELETE every block you do not use. Each block has a
-#     "needs:" line that says which file it looks for. Quick detect, run in the
-#     repo root:
-#       git ls-files | grep -E '(^|/)(package\.json|pyproject\.toml|requirements.*\.txt|Dockerfile.*|go\.mod|Cargo\.toml|pom\.xml|build\.gradle(\.kts)?|Gemfile|composer\.json|pubspec\.yaml|mix\.exs)$|\.csproj$|\.tf$|\.github/workflows/'
+# Pruned to the package managers that actually have manifests in this repo:
+#   • github-actions → .github/workflows/*.yml
+#   • docker         → deploy/code-sandbox.Dockerfile
+#   • uv             → pyproject.toml + uv.lock   (root project, uv-managed)
+#   • pip            → assets/**/requirements.txt  (standalone starter bots)
 #
-#   STEP 2 · COMMIT
-#     Dependabot runs a first check right after this file lands.
+# pip ↔ uv overlap (the bug this fixes):
+#   The root requirements.txt is an auto-generated `uv export` artifact and is
+#   owned by the `uv` block, never by `pip`. The `pip` block is scoped to
+#   /assets/** so it only tracks the independent starter-bot requirements and
+#   cannot drift the root uv lockfile. Previously both pip and uv pointed at the
+#   same root files; that double management is what produced the pypdf
+#   lockfile/requirements.txt split that broke CI. Now root bumps land in
+#   pyproject.toml + uv.lock together, via uv.
 #
-#   WHAT EVERY BLOCK DOES
-#     • Weekly check, staggered so reviews never pile up in one day:
-#         Mon = CI / containers / infra   Tue = JS / TS   Wed = Python
-#         Thu = everything else
-#     • Monorepo-aware: finds manifests in ANY sub-folder ("/**/*").
-#       Want root-only? Replace  directories: ["/**/*"]  with  directory: "/"
-#     • minor + patch updates are bundled into ONE pull request; majors stay
-#       separate so breaking changes get their own review
-#     • security updates get their own group and are never delayed
-#     • cooldown: a brand-new release waits a few days before a version-update
-#       PR is opened (supply-chain safety; security updates skip the cooldown)
-#     • Conventional-Commit titles:  chore(deps): bump ...   ci(deps): bump ...
-#     • noise filter: node_modules, vendor, third_party, testdata and fixtures
-#       are ignored
-#
-#   OPTIONAL EXTRAS (add inside any block)
-#     assignees: ["your-github-username"]
-#     labels: ["dependencies", "automerge"]   # custom labels REPLACE the defaults
-#     ignore:
-#       - dependency-name: "some-package"
-#         update-types: ["version-update:semver-major"]
-#     versioning-strategy: "increase"         # npm, composer, cargo, pip, pub, ...
-#     target-branch: "develop"
-#     rebase-strategy: "disabled"
-#
-#   OVERLAPS  (keep only ONE of each pair if both would match the same files)
-#     terraform <-> opentofu     pip <-> uv (same pyproject.toml)
-#     npm <-> bun (same package.json)
-# ═════════════════════════════════════════════════════════════════════════════
+# Keep this list in sync with the repo: Dependabot errors on an ecosystem whose
+# manifest does not exist. Remove a block here whenever its manifest goes away
+# (and add one back if a new language/toolchain is introduced).
 
 version: 2
 
-# ── Private registries (optional) ────────────────────────────────────────────
-# Tokens must be stored as *Dependabot* secrets (Settings > Secrets).
-# registries:
-#   github-npm:
-#     type: npm-registry
-#     url: https://npm.pkg.github.com
-#     token: ${{secrets.DEPENDABOT_NPM_TOKEN}}
-#   dockerhub:
-#     type: docker-registry
-#     url: https://registry.hub.docker.com
-#     username: your-user
-#     password: ${{secrets.DEPENDABOT_DOCKERHUB_TOKEN}}
-# ...then inside a block add:   registries: ["github-npm"]
-
-# ── One-PR-for-everything mode (optional) ────────────────────────────────────
-# multi-ecosystem-groups:
-#   everything:
-#     schedule: { interval: "weekly" }
-# ...then in each block REMOVE its own `schedule:` and add:
-#     patterns: ["*"]
-#     multi-ecosystem-group: "everything"
-
 updates:
 
-# ── A · CI/CD · CONTAINERS · REPO TOOLING ────────────────────────────────────
-
-  # ▸ GitHub Actions
-  #   needs: .github/workflows/*.yml  or  action.yml
-  #   note: "/" covers workflows + root action.yml; the glob adds composite actions. Actions kept
-  #         elsewhere? add e.g. "/actions/*".
+  # ── GitHub Actions ─────────────────────────────────────────────────────────
+  # needs: .github/workflows/*.yml
   - package-ecosystem: "github-actions"
-    directories: ["/", "/.github/actions/*"]
+    directory: "/"
     schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Etc/UTC" }
     open-pull-requests-limit: 10
     cooldown: { default-days: 7 }
@@ -88,9 +37,8 @@ updates:
       github-actions-minor-patch: { update-types: ["minor", "patch"] }
       github-actions-security: { applies-to: security-updates, patterns: ["*"] }
 
-  # ▸ Docker
-  #   needs: Dockerfile*  (+ Kubernetes / Helm YAML with image tags)
-  #   note: templates/ folders are skipped so Helm / Jinja templates are never parsed as plain YAML.
+  # ── Docker ─────────────────────────────────────────────────────────────────
+  # needs: deploy/code-sandbox.Dockerfile
   - package-ecosystem: "docker"
     directories: ["/**/*"]
     exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
@@ -103,118 +51,9 @@ updates:
       docker-minor-patch: { update-types: ["minor", "patch"] }
       docker-security: { applies-to: security-updates, patterns: ["*"] }
 
-  # ▸ Docker Compose
-  #   needs: docker-compose.y(a)ml  /  compose.y(a)ml
-  - package-ecosystem: "docker-compose"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 7 }
-    commit-message: { prefix: "build", include: "scope" }
-    groups:
-      docker-compose-minor-patch: { update-types: ["minor", "patch"] }
-      docker-compose-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Dev Containers
-  #   needs: .devcontainer/devcontainer.json  or  .devcontainer.json
-  - package-ecosystem: "devcontainers"
-    directory: "/"
-    schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 7 }
-    commit-message: { prefix: "build", include: "scope" }
-    groups:
-      devcontainers-minor-patch: { update-types: ["minor", "patch"] }
-      devcontainers-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ pre-commit hooks
-  #   needs: .pre-commit-config.yaml
-  - package-ecosystem: "pre-commit"
-    directory: "/"
-    schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 7 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      pre-commit-minor-patch: { update-types: ["minor", "patch"] }
-      pre-commit-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Git submodules
-  #   needs: .gitmodules
-  - package-ecosystem: "gitsubmodule"
-    directory: "/"
-    schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 7 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      gitsubmodule-all: { patterns: ["*"] }
-      gitsubmodule-security: { applies-to: security-updates, patterns: ["*"] }
-
-# ── B · JAVASCRIPT · TYPESCRIPT ──────────────────────────────────────────────
-
-  # ▸ npm · pnpm · yarn
-  #   needs: package.json + package-lock.json | pnpm-lock.yaml | yarn.lock
-  - package-ecosystem: "npm"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "tuesday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", prefix-development: "chore", include: "scope" }
-    groups:
-      npm-minor-patch: { update-types: ["minor", "patch"] }
-      npm-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Bun
-  #   needs: package.json + bun.lock  (skip if the npm block already covers it)
-  - package-ecosystem: "bun"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "tuesday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      bun-minor-patch: { update-types: ["minor", "patch"] }
-      bun-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Deno
-  #   needs: deno.json / deno.jsonc + deno.lock
-  - package-ecosystem: "deno"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "tuesday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      deno-minor-patch: { update-types: ["minor", "patch"] }
-      deno-security: { applies-to: security-updates, patterns: ["*"] }
-
-# ── C · PYTHON · DATA SCIENCE ────────────────────────────────────────────────
-
-  # ▸ Python · pip · poetry · pipenv · pip-compile
-  #   needs: requirements*.txt | pyproject.toml | Pipfile | *.in
-  - package-ecosystem: "pip"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "wednesday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", prefix-development: "chore", include: "scope" }
-    groups:
-      pip-minor-patch: { update-types: ["minor", "patch"] }
-      pip-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Python · uv
-  #   needs: pyproject.toml + uv.lock  (skip pip if you use uv)
+  # ── Python · uv (root project) ────────────────────────────────────────────
+  # needs: pyproject.toml + uv.lock. Do NOT add a pip block that also points at
+  # the root; the committed requirements.txt is a `uv export` artifact of this.
   - package-ecosystem: "uv"
     directories: ["/**/*"]
     exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
@@ -227,300 +66,15 @@ updates:
       uv-minor-patch: { update-types: ["minor", "patch"] }
       uv-security: { applies-to: security-updates, patterns: ["*"] }
 
-  # ▸ Conda
-  #   needs: environment.yml / environment.yaml
-  - package-ecosystem: "conda"
-    directories: ["/**/*"]
+  # ── Python · pip (standalone starter bots only) ───────────────────────────
+  # needs: assets/**/requirements.txt (e.g. assets/11-starter-bot). Scoped to
+  # /assets/** so it never touches the uv-managed root project.
+  - package-ecosystem: "pip"
+    directories: ["/assets/**/*"]
     schedule: { interval: "weekly", day: "wednesday", time: "06:00", timezone: "Etc/UTC" }
     open-pull-requests-limit: 10
     cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      conda-minor-patch: { update-types: ["minor", "patch"] }
-      conda-security: { applies-to: security-updates, patterns: ["*"] }
-
-# ── D · SYSTEMS LANGUAGES · GO · RUST · SWIFT ────────────────────────────────
-
-  # ▸ Go modules
-  #   needs: go.mod
-  - package-ecosystem: "gomod"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "thursday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      gomod-minor-patch: { update-types: ["minor", "patch"] }
-      gomod-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Rust · Cargo
-  #   needs: Cargo.toml (+ Cargo.lock)
-  - package-ecosystem: "cargo"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "thursday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      cargo-minor-patch: { update-types: ["minor", "patch"] }
-      cargo-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Rust toolchain
-  #   needs: rust-toolchain.toml / rust-toolchain
-  - package-ecosystem: "rust-toolchain"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "thursday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      rust-toolchain-minor-patch: { update-types: ["minor", "patch"] }
-      rust-toolchain-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Swift Package Manager
-  #   needs: Package.swift
-  - package-ecosystem: "swift"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "thursday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      swift-minor-patch: { update-types: ["minor", "patch"] }
-      swift-security: { applies-to: security-updates, patterns: ["*"] }
-
-# ── E · JVM · .NET ───────────────────────────────────────────────────────────
-
-  # ▸ Maven
-  #   needs: pom.xml
-  - package-ecosystem: "maven"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "thursday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
     commit-message: { prefix: "chore", prefix-development: "chore", include: "scope" }
     groups:
-      maven-minor-patch: { update-types: ["minor", "patch"] }
-      maven-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Gradle
-  #   needs: build.gradle(.kts) · settings.gradle(.kts) · libs.versions.toml
-  - package-ecosystem: "gradle"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "thursday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      gradle-minor-patch: { update-types: ["minor", "patch"] }
-      gradle-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ sbt (Scala)
-  #   needs: build.sbt
-  - package-ecosystem: "sbt"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "thursday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      sbt-minor-patch: { update-types: ["minor", "patch"] }
-      sbt-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ .NET SDK
-  #   needs: global.json
-  - package-ecosystem: "dotnet-sdk"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "thursday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      dotnet-sdk-minor-patch: { update-types: ["minor", "patch"] }
-      dotnet-sdk-security: { applies-to: security-updates, patterns: ["*"] }
-
-# ── F · RUBY · PHP · ELIXIR · DART · ELM · JULIA ─────────────────────────────
-
-  # ▸ Ruby · Bundler
-  #   needs: Gemfile (+ Gemfile.lock)
-  - package-ecosystem: "bundler"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "thursday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", prefix-development: "chore", include: "scope" }
-    groups:
-      bundler-minor-patch: { update-types: ["minor", "patch"] }
-      bundler-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ PHP · Composer
-  #   needs: composer.json (+ composer.lock)
-  - package-ecosystem: "composer"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "thursday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", prefix-development: "chore", include: "scope" }
-    groups:
-      composer-minor-patch: { update-types: ["minor", "patch"] }
-      composer-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Elixir · Hex (mix)
-  #   needs: mix.exs (+ mix.lock)
-  - package-ecosystem: "mix"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "thursday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", prefix-development: "chore", include: "scope" }
-    groups:
-      mix-minor-patch: { update-types: ["minor", "patch"] }
-      mix-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Dart · Flutter (pub)
-  #   needs: pubspec.yaml
-  - package-ecosystem: "pub"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "thursday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      pub-minor-patch: { update-types: ["minor", "patch"] }
-      pub-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Elm
-  #   needs: elm.json
-  - package-ecosystem: "elm"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "thursday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      elm-minor-patch: { update-types: ["minor", "patch"] }
-      elm-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Julia
-  #   needs: Project.toml (+ Manifest.toml)
-  - package-ecosystem: "julia"
-    directories: ["/**/*"]
-    schedule: { interval: "weekly", day: "thursday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 3, semver-major-days: 14, semver-minor-days: 7, semver-patch-days: 3 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      julia-minor-patch: { update-types: ["minor", "patch"] }
-      julia-security: { applies-to: security-updates, patterns: ["*"] }
-
-# ── G · INFRASTRUCTURE-AS-CODE · BUILD SYSTEMS ───────────────────────────────
-
-  # ▸ Terraform
-  #   needs: *.tf   (choose terraform OR opentofu)
-  - package-ecosystem: "terraform"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 7 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      terraform-minor-patch: { update-types: ["minor", "patch"] }
-      terraform-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ OpenTofu
-  #   needs: *.tofu / *.tf   (choose terraform OR opentofu)
-  - package-ecosystem: "opentofu"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 7 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      opentofu-minor-patch: { update-types: ["minor", "patch"] }
-      opentofu-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Helm charts
-  #   needs: Chart.yaml
-  - package-ecosystem: "helm"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 7 }
-    commit-message: { prefix: "build", include: "scope" }
-    groups:
-      helm-minor-patch: { update-types: ["minor", "patch"] }
-      helm-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Nix flakes
-  #   needs: flake.nix + flake.lock
-  - package-ecosystem: "nix"
-    directory: "/"
-    schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 7 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      nix-all: { patterns: ["*"] }
-      nix-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ Bazel
-  #   needs: MODULE.bazel
-  - package-ecosystem: "bazel"
-    directory: "/"
-    schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 7 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      bazel-minor-patch: { update-types: ["minor", "patch"] }
-      bazel-security: { applies-to: security-updates, patterns: ["*"] }
-
-  # ▸ vcpkg (C / C++)
-  #   needs: vcpkg.json
-  - package-ecosystem: "vcpkg"
-    directories: ["/**/*"]
-    exclude-paths: ["**/node_modules/**", "**/vendor/**", "**/third_party/**",
-                    "**/testdata/**", "**/fixtures/**"]
-    schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Etc/UTC" }
-    open-pull-requests-limit: 10
-    cooldown: { default-days: 7 }
-    commit-message: { prefix: "chore", include: "scope" }
-    groups:
-      vcpkg-all: { patterns: ["*"] }
-      vcpkg-security: { applies-to: security-updates, patterns: ["*"] }
-
-# ═════════════════════════════════════════════════════════════════════════════
-#  33 ecosystems · end of file
-# ═════════════════════════════════════════════════════════════════════════════
+      pip-minor-patch: { update-types: ["minor", "patch"] }
+      pip-security: { applies-to: security-updates, patterns: ["*"] }
